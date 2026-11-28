@@ -1,5 +1,7 @@
 # FileSplitter
 
+[![GitHub Pages Deploy](https://github.com/kinefi/file-splitter/actions/workflows/deploy.yml/badge.svg)](https://kinefi.github.io/file-splitter/)
+
 **FileSplitter** (*Dosya Parçalayıcı*) is a lightweight, cross-platform Java desktop utility designed to split large files into smaller, portable chunks and seamlessly rejoin them with **SHA-256** cryptographic integrity verification.
 
 Originally created in **2006** for personal use, updated with checksum verification in **2016**, and modernized in **2026** with non-blocking asynchronous I/O, drag-and-drop support, responsive Swing UI, and automated JUnit 5 tests.
