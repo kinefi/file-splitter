@@ -1,16 +1,9 @@
 /*
  * DosyaParcalayici (FileSplitter)
  *
- * Experimental program to split and join big files
+ * Copyright (C) 2006-2026 T. E. KALAYCI
  *
- * Boyutu buyuk dosyalari tasinmayi kolaylastirmak icin belirlenen
- * boyutta parcalara ayirir, daha onceden parcalanmis dosyalari birlestirir
- *
- * 2006
- *
- * This file is a part of DosyaParcalayici
- *
- * DosyaParcalayici is a free software: you can redistribute it and/or modify
+ * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -22,7 +15,6 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
  */
 package filesplitter.gui;
 
@@ -30,209 +22,317 @@ import filesplitter.utility.FileSplitterUtilities;
 import filesplitter.utility.Messages;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.dnd.*;
 import java.io.File;
+import java.util.List;
+import java.util.Locale;
 
 public class MainFrame extends JFrame {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
+
     private JButton btnSelectFile;
     private JTextField txtFileName;
     private JLabel lblFileSize;
     private JButton btnSplit;
-    private FileSplitterUtilities fileSplitter;
+    private JButton btnJoin;
     private JTextArea txtNotification;
     private JTextField txtSize;
     private JComboBox<String> cmbSizeType;
-    private JPanel jcp;
+    private JProgressBar progressBar;
+    private final FileSplitterUtilities fileSplitter;
 
-    private MainFrame() {
-        this(null);
+    public MainFrame() {
+        this(detectDefaultLanguage());
     }
 
-    private MainFrame(String language) {
+    public MainFrame(String language) {
         super();
-        initialize(language);
-        this.setResizable(false);
-        this.setLocationByPlatform(true);
-        this.setVisible(true);
+        Messages.initialize(language);
+        this.fileSplitter = new FileSplitterUtilities(this);
+        initializeFrame();
+    }
+
+    private static String detectDefaultLanguage() {
+        return "tr".equalsIgnoreCase(Locale.getDefault().getLanguage()) ? Messages.TR : Messages.EN;
     }
 
     public static void main(String[] args) {
-        new MainFrame();
-    }
-
-    private void initialize(String language) {
-        if (language != null) {
-            Messages.initialize(language);
-        } else {
-            Messages.initialize(Messages.EN);
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {
+            // Fallback to default Swing Look and Feel
         }
 
-        fileSplitter = new FileSplitterUtilities(this);
-        this.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        this.setSize(400, 300);
-        this.setResizable(false);
-        generateUI();
+        SwingUtilities.invokeLater(() -> {
+            MainFrame frame = new MainFrame();
+            frame.setVisible(true);
+        });
     }
 
-    private void generateUI() {
-        this.setContentPane(getUI());
-        this.setJMenuBar(generateMenuBar());
-        this.setTitle(Messages.getString(Messages.mainFrameTitle));
-        reset();
+    private void initializeFrame() {
+        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setMinimumSize(new Dimension(520, 380));
+        setSize(560, 420);
+        setLocationByPlatform(true);
+        rebuildUI();
+        enableDragAndDrop();
+    }
+
+    private void rebuildUI() {
+        File previouslySelected = fileSplitter.getSelectedFile();
+        String existingLogs = (txtNotification != null) ? txtNotification.getText() : "";
+        String existingSize = (txtSize != null) ? txtSize.getText() : "100";
+        int existingUnitIdx = (cmbSizeType != null) ? cmbSizeType.getSelectedIndex() : 2;
+
+        setTitle(Messages.getString(Messages.MAIN_FRAME_TITLE));
+        setJMenuBar(generateMenuBar());
+        setContentPane(buildMainPanel());
+
+        txtSize.setText(existingSize);
+        cmbSizeType.setSelectedIndex(existingUnitIdx);
+        txtNotification.setText(existingLogs);
+
+        if (previouslySelected != null) {
+            setSelectedFile(previouslySelected);
+        } else {
+            lblFileSize.setText(Messages.getFormattedString(Messages.SIZE_INFO, "-"));
+            if (existingLogs.isEmpty()) {
+                notify(Messages.getString(Messages.DRAG_DROP_HINT));
+            }
+        }
+
+        revalidate();
+        repaint();
     }
 
     private void changeLanguage(String language) {
         Messages.initialize(language);
-        generateUI();
+        rebuildUI();
     }
 
-    private JPanel getUI() {
-        jcp = new JPanel(null);
+    private JPanel buildMainPanel() {
+        JPanel root = new JPanel(new BorderLayout(10, 10));
+        root.setBorder(new EmptyBorder(12, 12, 12, 12));
 
+        // Top Control Panel (GridBagLayout for responsive resizing)
+        JPanel topPanel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(4, 4, 4, 4);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        // Row 0: File path + Select button
         txtFileName = new JTextField();
-        txtFileName.setBounds(new java.awt.Rectangle(5, 5, 270, 20));
         txtFileName.setEditable(false);
-        jcp.add(txtFileName);
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1.0;
+        topPanel.add(txtFileName, gbc);
 
-        btnSelectFile = new JButton();
-        btnSelectFile.setBounds(new java.awt.Rectangle(275, 5, 120, 20));
-        btnSelectFile.setText(Messages.getString(Messages.selectFile));
-        btnSelectFile.setToolTipText(Messages.getString(Messages.selectFileTooltip));
+        btnSelectFile = new JButton(Messages.getString(Messages.SELECT_FILE));
+        btnSelectFile.setToolTipText(Messages.getString(Messages.SELECT_FILE_TOOLTIP));
         btnSelectFile.setMnemonic('s');
         btnSelectFile.addActionListener(e -> fileSplitter.selectFile());
-        jcp.add(btnSelectFile);
+        gbc.gridx = 2;
+        gbc.gridy = 0;
+        gbc.gridwidth = 1;
+        gbc.weightx = 0.0;
+        topPanel.add(btnSelectFile, gbc);
 
-        lblFileSize = new JLabel();
-        lblFileSize.setBounds(new java.awt.Rectangle(5, 25, 390, 20));
-        lblFileSize.setText(String.format(Messages.getString(Messages.sizeInfo), ""));
-        jcp.add(lblFileSize);
+        // Row 1: File size label
+        lblFileSize = new JLabel(Messages.getFormattedString(Messages.SIZE_INFO, "-"));
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        gbc.gridwidth = 3;
+        gbc.weightx = 1.0;
+        topPanel.add(lblFileSize, gbc);
 
-        btnSplit = new JButton();
-        btnSplit.setBounds(new java.awt.Rectangle(5, 70, 191, 20));
-        btnSplit.setToolTipText(Messages.getString(Messages.splitTooltip));
-        btnSplit.setText(Messages.getString(Messages.split));
+        // Row 2: Chunk size label + input + unit combo
+        JLabel lblChunkSize = new JLabel(Messages.getString(Messages.SIZE_TAG));
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        gbc.gridwidth = 1;
+        gbc.weightx = 0.0;
+        topPanel.add(lblChunkSize, gbc);
+
+        txtSize = new JTextField("100");
+        txtSize.setHorizontalAlignment(SwingConstants.RIGHT);
+        gbc.gridx = 1;
+        gbc.gridy = 2;
+        gbc.weightx = 1.0;
+        topPanel.add(txtSize, gbc);
+
+        cmbSizeType = new JComboBox<>(FileSplitterUtilities.SIZE_UNITS);
+        cmbSizeType.setSelectedIndex(2); // MB default
+        gbc.gridx = 2;
+        gbc.gridy = 2;
+        gbc.weightx = 0.0;
+        topPanel.add(cmbSizeType, gbc);
+
+        // Row 3: Split and Join action buttons
+        JPanel actionPanel = new JPanel(new GridLayout(1, 2, 10, 0));
+
+        btnSplit = new JButton(Messages.getString(Messages.SPLIT));
+        btnSplit.setToolTipText(Messages.getString(Messages.SPLIT_TOOLTIP));
         btnSplit.setMnemonic('p');
-        btnSplit.addActionListener(e -> {
-            if (txtSize.getText().isEmpty()) {
-                JOptionPane.showMessageDialog(null, Messages.getString(Messages.sizeWarning));
-            } else {
-                fileSplitter.split(txtSize.getText(), cmbSizeType.getItemAt(cmbSizeType.getSelectedIndex()));
-            }
-        });
-        jcp.add(btnSplit);
+        btnSplit.addActionListener(e ->
+                fileSplitter.splitAsync(txtSize.getText(), (String) cmbSizeType.getSelectedItem()));
 
-        JButton btnJoin = new JButton();
-        btnJoin.setBounds(new java.awt.Rectangle(200, 70, 191, 20));
-        btnJoin.setText(Messages.getString(Messages.join));
-        btnJoin.setToolTipText(Messages.getString(Messages.joinTooltip));
+        btnJoin = new JButton(Messages.getString(Messages.JOIN));
+        btnJoin.setToolTipText(Messages.getString(Messages.JOIN_TOOLTIP));
         btnJoin.setMnemonic('i');
-        btnJoin.addActionListener(e -> fileSplitter.join());
-        jcp.add(btnJoin);
+        btnJoin.addActionListener(e -> fileSplitter.joinAsync());
 
+        actionPanel.add(btnSplit);
+        actionPanel.add(btnJoin);
+
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.gridwidth = 3;
+        gbc.weightx = 1.0;
+        topPanel.add(actionPanel, gbc);
+
+        root.add(topPanel, BorderLayout.NORTH);
+
+        // Center Log Area
         txtNotification = new JTextArea();
         txtNotification.setEditable(false);
-        JScrollPane scrNotification = new JScrollPane(txtNotification);
-        scrNotification.setBounds(new java.awt.Rectangle(10, 100, 371, 131));
-        jcp.add(scrNotification);
+        txtNotification.setLineWrap(true);
+        txtNotification.setWrapStyleWord(true);
+        txtNotification.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        JScrollPane scrollPane = new JScrollPane(txtNotification);
+        root.add(scrollPane, BorderLayout.CENTER);
 
-        JLabel lblDosyaBoyut = new JLabel();
-        lblDosyaBoyut.setBounds(new java.awt.Rectangle(5, 45, 111, 20));
-        lblDosyaBoyut.setText(Messages.getString(Messages.sizeTag));
-        jcp.add(lblDosyaBoyut);
+        // Bottom Progress Bar
+        progressBar = new JProgressBar(0, 100);
+        progressBar.setStringPainted(true);
+        progressBar.setValue(0);
+        root.add(progressBar, BorderLayout.SOUTH);
 
-        txtSize = new JTextField();
-        txtSize.setBounds(new java.awt.Rectangle(120, 45, 191, 20));
-        txtSize.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
-        jcp.add(txtSize);
+        return root;
+    }
 
-        cmbSizeType = new JComboBox<>(FileSplitterUtilities.SIZE_INFO);
-        cmbSizeType.setBounds(new java.awt.Rectangle(320, 45, 71, 20));
-        jcp.add(cmbSizeType);
-
-        return jcp;
+    private void enableDragAndDrop() {
+        new DropTarget(this, new DropTargetAdapter() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public void drop(DropTargetDropEvent dtde) {
+                try {
+                    dtde.acceptDrop(DnDConstants.ACTION_COPY);
+                    Object transferData = dtde.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+                    if (transferData instanceof List) {
+                        List<File> files = (List<File>) transferData;
+                        if (!files.isEmpty() && files.get(0).isFile()) {
+                            fileSplitter.setSelectedFile(files.get(0));
+                        }
+                    }
+                    dtde.dropComplete(true);
+                } catch (Exception ex) {
+                    dtde.dropComplete(false);
+                }
+            }
+        });
     }
 
     private void reset() {
+        fileSplitter.clearSelection();
         txtSize.setText("100");
+        cmbSizeType.setSelectedIndex(2);
         txtFileName.setText("");
         txtNotification.setText("");
-        lblFileSize.setText(String.format(Messages.getString(Messages.sizeInfo), ""));
-        cmbSizeType.setSelectedIndex(2);
-        btnSelectFile.grabFocus();
-        jcp.updateUI();
+        lblFileSize.setText(Messages.getFormattedString(Messages.SIZE_INFO, "-"));
+        progressBar.setValue(0);
+        notify(Messages.getString(Messages.DRAG_DROP_HINT));
+        btnSelectFile.requestFocusInWindow();
     }
 
-    public void notify(String duyuru) {
-        txtNotification.setText(txtNotification.getText() + duyuru + System.getProperty("line.separator"));
-        this.getContentPane().update(this.getContentPane().getGraphics());
+    public void notify(String message) {
+        SwingUtilities.invokeLater(() -> {
+            txtNotification.append(message + System.lineSeparator());
+            txtNotification.setCaretPosition(txtNotification.getDocument().getLength());
+        });
+    }
+
+    public void setProgress(int value) {
+        SwingUtilities.invokeLater(() -> progressBar.setValue(value));
     }
 
     public void setSelectedFile(File selectedFile) {
         txtFileName.setText(selectedFile.getAbsolutePath());
-        lblFileSize.setText(String.format(Messages.getString(Messages.sizeInfo), (selectedFile.length() / 1000000) + " Mb"));
+        lblFileSize.setText(Messages.getFormattedString(
+                Messages.SIZE_INFO,
+                FileSplitterUtilities.formatHumanReadableSize(selectedFile.length())));
     }
 
-    public void operationStarted(String islem) {
-        notify(islem + " " + Messages.getString(Messages.started));
-        btnSplit.setEnabled(false);
+    public void operationStarted(String operationName) {
+        notify(operationName + " " + Messages.getString(Messages.STARTED));
+        setControlsEnabled(false);
+        setProgress(0);
     }
 
-    public void operationFinished(String islem) {
-        notify(islem + " " + Messages.getString(Messages.complete));
-        btnSplit.setEnabled(true);
+    public void operationFinished(String operationName) {
+        notify(operationName + " " + Messages.getString(Messages.COMPLETE));
+        setControlsEnabled(true);
+    }
+
+    private void setControlsEnabled(boolean enabled) {
+        btnSelectFile.setEnabled(enabled);
+        btnSplit.setEnabled(enabled);
+        btnJoin.setEnabled(enabled);
+        txtSize.setEnabled(enabled);
+        cmbSizeType.setEnabled(enabled);
     }
 
     private JMenuBar generateMenuBar() {
-        JMenuBar menu = new JMenuBar();
-        menu.add(generateDosyaMenu());
-        menu.add(generateLanguageMenu());
-
-        return menu;
+        JMenuBar menuBar = new JMenuBar();
+        menuBar.add(generateFileMenu());
+        menuBar.add(generateLanguageMenu());
+        return menuBar;
     }
 
     private JMenu generateLanguageMenu() {
-        JMenu mnDil = new JMenu(Messages.getString(Messages.language));
-
+        JMenu mnLanguage = new JMenu(Messages.getString(Messages.LANGUAGE));
         ButtonGroup btnGrp = new ButtonGroup();
 
-        JRadioButtonMenuItem item = new JRadioButtonMenuItem(Messages.getString(Messages.turkish));
-        btnGrp.add(item);
+        JRadioButtonMenuItem trItem = new JRadioButtonMenuItem(Messages.getString(Messages.TURKISH));
+        trItem.setSelected(Messages.TR.equals(Messages.getLanguage()));
+        trItem.addActionListener(e -> changeLanguage(Messages.TR));
+        btnGrp.add(trItem);
+        mnLanguage.add(trItem);
 
-        if (Messages.getLanguage().equals(Messages.TR)) {
-            item.setSelected(true);
-        }
+        JRadioButtonMenuItem enItem = new JRadioButtonMenuItem(Messages.getString(Messages.ENGLISH));
+        enItem.setSelected(Messages.EN.equals(Messages.getLanguage()));
+        enItem.addActionListener(e -> changeLanguage(Messages.EN));
+        btnGrp.add(enItem);
+        mnLanguage.add(enItem);
 
-        item.addActionListener(e -> changeLanguage(Messages.TR));
-        mnDil.add(item);
-
-        item = new JRadioButtonMenuItem(Messages.getString(Messages.english));
-
-        if (Messages.getLanguage().equals(Messages.EN)) {
-            item.setSelected(true);
-        }
-
-        item.addActionListener(e -> changeLanguage(Messages.EN));
-        btnGrp.add(item);
-        mnDil.add(item);
-
-        return mnDil;
+        return mnLanguage;
     }
 
-    private JMenu generateDosyaMenu() {
-        JMenu mnDosya = new JMenu(Messages.getString(Messages.file));
+    private JMenu generateFileMenu() {
+        JMenu mnFile = new JMenu(Messages.getString(Messages.FILE));
 
-        JMenuItem item = new JMenuItem(Messages.getString(Messages.about));
-        item.addActionListener(e -> JOptionPane.showMessageDialog(null, Messages.getString(Messages.license)));
-        mnDosya.add(item);
+        JMenuItem aboutItem = new JMenuItem(Messages.getString(Messages.ABOUT));
+        aboutItem.addActionListener(e -> JOptionPane.showMessageDialog(
+                this,
+                Messages.getString(Messages.LICENSE),
+                Messages.getString(Messages.ABOUT),
+                JOptionPane.INFORMATION_MESSAGE));
+        mnFile.add(aboutItem);
 
-        item = new JMenuItem(Messages.getString(Messages.clear));
-        item.addActionListener(e -> reset());
-        mnDosya.add(item);
+        JMenuItem clearItem = new JMenuItem(Messages.getString(Messages.CLEAR));
+        clearItem.addActionListener(e -> reset());
+        mnFile.add(clearItem);
 
-        item = new JMenuItem(Messages.getString(Messages.exit));
-        item.addActionListener(e -> System.exit(0));
-        mnDosya.add(item);
+        mnFile.addSeparator();
 
-        return mnDosya;
+        JMenuItem exitItem = new JMenuItem(Messages.getString(Messages.EXIT));
+        exitItem.addActionListener(e -> System.exit(0));
+        mnFile.add(exitItem);
+
+        return mnFile;
     }
 }

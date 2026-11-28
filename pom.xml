@@ -1,46 +1,70 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xmlns="http://maven.apache.org/POM/4.0.0"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>net</groupId>
+    <groupId>net.kinefi</groupId>
     <artifactId>FileSplitter</artifactId>
-    <version>1.0</version>
-    <name>Simple File Splitter</name>
-    <url>https://github.com/tekrei/filesplitter</url>
+    <version>2.0.0</version>
+    <name>FileSplitter</name>
+    <description>A fast, multi-language desktop utility to split large files and rejoin them with SHA-256 checksum verification.</description>
+    <url>https://github.com/kinefi/files-plitter</url>
+
     <licenses>
         <license>
             <name>GNU General Public License v3.0</name>
             <url>https://www.gnu.org/licenses/gpl-3.0.html</url>
         </license>
     </licenses>
+
     <scm>
-        <connection>scm:git:git@github.com:tekrei/FileSplitter.git</connection>
-        <developerConnection>scm:git:git@github.com:tekrei/FileSplitter.git</developerConnection>
-        <url>git@github.com:tekrei/FileSplitter.git</url>
+        <connection>scm:git:git@github.com:kinefi/file-splitter.git</connection>
+        <developerConnection>scm:git:git@github.com:kinefi/file-splitter.git</developerConnection>
+        <url>https://github.com/kinefi/file-splitter</url>
         <tag>HEAD</tag>
     </scm>
+
     <developers>
         <developer>
             <id>tekrei</id>
             <name>T. E. KALAYCI</name>
         </developer>
     </developers>
+
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>11</maven.compiler.release>
+        <junit.version>5.10.2</junit.version>
     </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
     <build>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.9.0</version>
+                <version>3.13.0</version>
                 <configuration>
-                    <release>11</release>
+                    <release>${maven.compiler.release}</release>
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.7.1</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
